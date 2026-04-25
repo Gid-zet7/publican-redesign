@@ -1,36 +1,81 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Publican AI — Ghana Customs Risk-Scoring Platform
 
-## Getting Started
+A full-stack Next.js application implementing Ghana's redesigned Publican AI customs valuation system. Two user roles: **Importer** (files declarations, tracks status, submits appeal evidence) and **GRA Reviewer** (works a queue, records decisions, views SHAP explanations).
 
-First, run the development server:
+## Tech Stack
+
+- **Framework**: Next.js 16 (App Router)
+- **Language**: TypeScript
+- **Styling**: Tailwind CSS 4
+- **Database**: SQLite (via Prisma ORM) — swap to PostgreSQL by changing `provider` in `prisma/schema.prisma`
+- **Auth**: NextAuth.js v4 (CredentialsProvider, JWT strategy)
+- **Forms**: React Hook Form + Zod validation
+- **Charts**: Recharts (SHAP horizontal bar charts)
+- **ML**: Mock scoring layer (`lib/mockML.ts`)
+
+## Quick Start
 
 ```bash
+# 1. Install dependencies
+npm install
+
+# 2. Generate Prisma client and create database
+npx prisma generate
+npx prisma db push
+
+# 3. Seed with demo data (2 users, 10 declarations)
+npx prisma db seed
+
+# 4. Start dev server
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000)
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Demo Credentials
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Role     | Email                    | Password    |
+|----------|--------------------------|-------------|
+| Importer | `importer@example.com`   | `password123` |
+| Reviewer | `reviewer@gra.gov.gh`    | `password123` |
 
-## Learn More
+## Pages
 
-To learn more about Next.js, take a look at the following resources:
+| Route | Role | Description |
+|-------|------|-------------|
+| `/login` | Public | Authentication page |
+| `/dashboard` | Importer | Declaration stats + recent declarations table |
+| `/declarations/new` | Importer | 3-step declaration form with live risk estimate |
+| `/declarations/[id]` | Importer | Detail view with SHAP chart + appeal CTA |
+| `/appeals/[id]` | Importer | File upload, OCR result, SLA countdown |
+| `/reviewer/queue` | Reviewer | Filterable queue sorted by SLA urgency |
+| `/reviewer/declarations/[id]` | Reviewer | Full review panel with decision form |
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## API Routes
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| POST | `/api/declarations` | Create declaration (with mock scoring) |
+| GET | `/api/declarations/[id]` | Get declaration detail |
+| PATCH | `/api/declarations/[id]/review` | Reviewer decision (REVIEWER only) |
+| POST | `/api/appeals/[id]/upload` | Upload evidence + mock OCR |
+| GET | `/api/reviewer/queue` | Flagged declarations queue (REVIEWER only) |
+| GET | `/api/enrich` | Mock enrichment data |
+| GET | `/api/score` | Mock risk scoring |
 
-## Deploy on Vercel
+## Architecture
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+The system separates **fraud risk scoring** from **value determination**:
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+1. **Data Enrichment Pipeline** — transforms 5-field ICUMS declaration into 40-60 feature vector
+2. **Risk Scoring Engine** — XGBoost-style model outputs calibrated 0.0-1.0 risk score with SHAP explanations
+3. **Three-Track Routing** — GREEN (<0.25, auto-approve), AMBER (0.25-0.65, doc review), RED (>0.65, physical exam)
+4. **Transparency & Appeal API** — machine-readable explanations, OCR document processing, SLA-enforced review queues
+5. **Feedback Loop** — every disposition feeds back into model retraining
+
+## Switching to PostgreSQL
+
+1. Update `prisma/schema.prisma`: change `provider = "sqlite"` to `provider = "postgresql"`
+2. Update `.env`: set `DATABASE_URL="postgresql://user:pass@localhost:5432/publican"`
+3. Run `npx prisma migrate dev`
+4. Run `npx prisma db seed`

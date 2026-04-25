@@ -1,0 +1,53 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String        @id @default(cuid())
+  email        String        @unique
+  password     String
+  name         String
+  role         String        @default("IMPORTER") // IMPORTER | REVIEWER | ADMIN
+  declarations Declaration[]
+  reviews      Appeal[]      @relation("ReviewerAppeals")
+  createdAt    DateTime      @default(now())
+}
+
+model Declaration {
+  id               String    @id @default(cuid())
+  importerId       String
+  importer         User      @relation(fields: [importerId], references: [id])
+  hsCode           String
+  originCountry    String
+  declaredValue    Float
+  quantity         Int       @default(1)
+  supplierName     String    @default("")
+  riskScore        Float
+  riskTrack        String    // GREEN | AMBER | RED
+  status           String    @default("PENDING") // PENDING | APPROVED | UNDER_REVIEW | APPEALED | SEIZED
+  shapExplanation  String    // JSON string
+  benchmarkSources String    // JSON string
+  createdAt        DateTime  @default(now())
+  resolvedAt       DateTime?
+  appeal           Appeal?
+}
+
+model Appeal {
+  id                String   @id @default(cuid())
+  declarationId     String   @unique
+  declaration       Declaration @relation(fields: [declarationId], references: [id])
+  documents         String   @default("[]") // JSON array
+  ocrExtractedValue Float?
+  reviewerId        String?
+  reviewer          User?    @relation("ReviewerAppeals", fields: [reviewerId], references: [id])
+  outcome           String   @default("PENDING") // UPHELD | REJECTED | PENDING
+  reviewerNote      String?
+  wtoMethod         String?
+  slaDeadline       DateTime
+  createdAt         DateTime @default(now())
+}
